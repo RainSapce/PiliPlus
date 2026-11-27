@@ -23,7 +23,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang cmake ninja-build pkg-config \
             libgtk-3-dev webkit2gtk-4.1 libasound2-dev libmpv-dev elfutils \
-            libayatana-appindicator3-dev
+            libayatana-appindicator3-dev \
+            fonts-noto-cjk fonts-noto-color-emoji fontconfig
 
       - name: Setup Flutter SDK 3.47.9 (arm64, no official prebuilt tarball)
         run: |
@@ -51,19 +52,104 @@ jobs:
           PKG="PiliPlus_linux_${VER}_arm64"
           echo "Building $PKG.deb"
           rm -rf "$PKG"
-          mkdir -p "$PKG/DEBIAN" "$PKG/opt/PiliPlus" "$PKG/usr/share/applications" "$PKG/usr/share/icons/hicolor/512x512/apps"
+          mkdir -p "$PKG/DEBIAN" "$PKG/opt/PiliPlus" "$PKG/usr/share/applications" \
+            "$PKG/usr/share/icons/hicolor/512x512/apps" \
+            "$PKG/usr/share/fonts/truetype/piliplus" \
+            "$PKG/usr/share/fonts/truetype/noto" \
+            "$PKG/etc/fonts/conf.d"
           cp -r build/linux/arm64/release/bundle/* "$PKG/opt/PiliPlus/"
           cp -r assets/linux/DEBIAN/. "$PKG/DEBIAN/"
           cp assets/linux/com.example.piliplus.desktop "$PKG/usr/share/applications/"
           cp assets/images/logo/logo.png "$PKG/usr/share/icons/hicolor/512x512/apps/piliplus.png"
+
+          # Bundle CJK + emoji fonts: custom Linux (e.g. Xiaomi pad) lacks them
+          CJK_FONT=$(find /usr/share/fonts -type f -name 'NotoSansCJK-Regular.ttc' | head -n 1)
+          EMOJI_FONT=$(find /usr/share/fonts -type f -name 'NotoColorEmoji.ttf' | head -n 1)
+          test -n "$CJK_FONT"
+          test -n "$EMOJI_FONT"
+          install -m 644 "$CJK_FONT" "$PKG/usr/share/fonts/truetype/piliplus/NotoSansCJK-Regular.ttc"
+          install -m 644 "$EMOJI_FONT" "$PKG/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf"
+
+          # fontconfig: CJK fallback + emoji priority (like Debian 65-nonlatin.conf)
+          cat > "$PKG/etc/fonts/conf.d/98-piliplus-cjk.conf" <<'CJK_CONF'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <alias binding="strong">
+              <family>sans-serif</family>
+              <prefer><family>Noto Sans CJK SC</family><family>Noto Color Emoji</family></prefer>
+            </alias>
+            <alias binding="strong">
+              <family>sans</family>
+              <prefer><family>Noto Sans CJK SC</family><family>Noto Color Emoji</family></prefer>
+            </alias>
+            <alias binding="strong">
+              <family>serif</family>
+              <prefer><family>Noto Sans CJK SC</family><family>Noto Color Emoji</family></prefer>
+            </alias>
+            <alias binding="strong">
+              <family>monospace</family>
+              <prefer><family>Noto Sans CJK SC</family><family>Noto Color Emoji</family></prefer>
+            </alias>
+            <match target="pattern">
+              <test name="family" compare="eq" ignore-blanks="true"><string>sans-serif</string></test>
+              <edit name="family" mode="append" binding="strong"><string>Noto Sans CJK SC</string></edit>
+            </match>
+            <match target="pattern">
+              <test name="family" compare="eq" ignore-blanks="true"><string>sans</string></test>
+              <edit name="family" mode="append" binding="strong"><string>Noto Sans CJK SC</string></edit>
+            </match>
+          </fontconfig>
+          CJK_CONF
+          cat > "$PKG/etc/fonts/conf.d/99-piliplus-emoji.conf" <<'EMOJI_CONF'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <match target="pattern">
+              <test qual="any" name="family" compare="eq" ignore-blanks="true">
+                <string>emoji</string>
+              </test>
+              <edit name="family" mode="prepend" binding="strong">
+                <string>Noto Color Emoji</string>
+              </edit>
+            </match>
+            <match target="pattern">
+              <test name="family" compare="eq" ignore-blanks="true"><string>sans</string></test>
+              <edit name="family" mode="append" binding="weak"><string>Noto Color Emoji</string></edit>
+            </match>
+            <match target="pattern">
+              <test name="family" compare="eq" ignore-blanks="true"><string>serif</string></test>
+              <edit name="family" mode="append" binding="weak"><string>Noto Color Emoji</string></edit>
+            </match>
+            <match target="pattern">
+              <test name="family" compare="eq" ignore-blanks="true"><string>sans-serif</string></test>
+              <edit name="family" mode="append" binding="weak"><string>Noto Color Emoji</string></edit>
+            </match>
+            <match target="pattern">
+              <test name="family" compare="eq" ignore-blanks="true"><string>monospace</string></test>
+              <edit name="family" mode="append" binding="weak"><string>Noto Color Emoji</string></edit>
+            </match>
+          </fontconfig>
+          EMOJI_CONF
+
+          # Refresh font cache on install/remove
+          sed -i '/^exit 0/i fc-cache -f >/dev/null 2>&1 || true' "$PKG/DEBIAN/postinst"
+          sed -i '/^exit 0/i rm -f /etc/fonts/conf.d/98-piliplus-cjk.conf /etc/fonts/conf.d/99-piliplus-emoji.conf; fc-cache -f >/dev/null 2>&1 || true' "$PKG/DEBIAN/postrm"
+
           sed -i "2s/version_need_change/${VER}/g" "$PKG/DEBIAN/control"
           sed -i "s/^Architecture: .*/Architecture: arm64/" "$PKG/DEBIAN/control"
+          sed -i "s/^Depends: /Depends: fontconfig, /" "$PKG/DEBIAN/control"
           SIZE_KB=$(du -s -b --apparent-size "$PKG" | awk '{print int($1)}')
           SIZE_KB=$(( SIZE_KB - $(du -s -b --apparent-size "$PKG/DEBIAN" | awk '{print int($1)}') ))
           SIZE_KB=$(( SIZE_KB / 1024 + 1 ))
           sed -i "s/size_need_change/${SIZE_KB}/g" "$PKG/DEBIAN/control"
           : > "$PKG/DEBIAN/md5sums"
-          ( cd "$PKG" && md5sum opt/PiliPlus/piliplus opt/PiliPlus/lib/* opt/PiliPlus/data/icudtl.dat ) >> "$PKG/DEBIAN/md5sums"
+          ( cd "$PKG" && md5sum \
+            opt/PiliPlus/piliplus opt/PiliPlus/lib/* opt/PiliPlus/data/icudtl.dat \
+            usr/share/fonts/truetype/piliplus/NotoSansCJK-Regular.ttc \
+            usr/share/fonts/truetype/noto/NotoColorEmoji.ttf \
+            etc/fonts/conf.d/98-piliplus-cjk.conf \
+            etc/fonts/conf.d/99-piliplus-emoji.conf ) >> "$PKG/DEBIAN/md5sums"
           chmod 0644 "$PKG/DEBIAN/control" "$PKG/DEBIAN/md5sums"
           chmod 0755 "$PKG/DEBIAN/postinst" "$PKG/DEBIAN/postrm" "$PKG/DEBIAN/prerm"
           dpkg-deb --build --verbose --root-owner-group "$PKG"
@@ -78,10 +164,12 @@ jobs:
           DEB="PiliPlus_linux_${VER}_arm64.deb"
           test -f "$DEB"
           if gh release view arm64-autobuild >/dev/null 2>&1; then
+            OLD=$(gh release view arm64-autobuild --json assets -q '.assets[].name' | grep '_arm64\.deb$' | grep -v "^$DEB$" || true)
+            for a in $OLD; do gh release delete-asset arm64-autobuild "$a" -y; done
             gh release upload arm64-autobuild "$DEB" --clobber
           else
             gh release create arm64-autobuild "$DEB" \
               --title "PiliPlus Linux arm64 ($VER)" \
-              --notes "Auto-built arm64 .deb from PiliPlus main branch."
+              --notes "Auto-built arm64 .deb from PiliPlus main branch. Bundles Noto Sans CJK SC + Noto Color Emoji with fontconfig fallback rules."
           fi
           echo "Published: https://github.com/${{ github.repository }}/releases/download/arm64-autobuild/$DEB"
