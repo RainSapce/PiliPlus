@@ -30,6 +30,14 @@
 
 Download a build from [Releases](https://github.com/bggRGjQaUbCoE/PiliPlus/releases), or clone the repository and build it locally.
 
+### Linux arm64
+
+The arm64 (aarch64) `.deb` is built automatically by [linux_arm64.yml](.github/workflows/linux_arm64.yml) and published to [arm64-autobuild](https://github.com/RainSapce/PiliPlus/releases/tag/arm64-autobuild). It bundles Noto Sans CJK SC + Noto Color Emoji and fontconfig fallback rules so Chinese text and emoji render correctly on custom Linux distributions (e.g. tablet Linux).
+
+```bash
+sudo apt install ./PiliPlus_linux_*_arm64.deb
+```
+
 ## Disclaimer
 
 PiliPlus is a personal project developed for educational purposes, intended only for learning and testing. Please delete it within 24 hours of downloading.
