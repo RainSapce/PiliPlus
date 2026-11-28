@@ -217,6 +217,14 @@
 
 可以从 [Releases](https://github.com/bggRGjQaUbCoE/PiliPlus/releases) 下载，或克隆仓库拉取代码后在本地编译。
 
+### Linux arm64
+
+arm64 (aarch64) 的 `.deb` 由 [linux_arm64.yml](.github/workflows/linux_arm64.yml) 自动构建，构建后同步到 [arm64-autobuild](https://github.com/RainSapce/PiliPlus/releases/tag/arm64-autobuild)。包内已内置 Noto Sans CJK SC + Noto Color Emoji 字体和 fontconfig fallback 规则，解决定制 Linux（如平板 Linux）上中文/emoji 显示为方块的问题。
+
+```bash
+sudo apt install ./PiliPlus_linux_*_arm64.deb
+```
+
 <br/>
 
 ## 声明
