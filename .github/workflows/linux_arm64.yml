@@ -162,14 +162,15 @@ jobs:
           set -euo pipefail
           VER="${{ env.version }}"
           DEB="PiliPlus_linux_${VER}_arm64.deb"
+          TITLE="PiliPlus Linux arm64 ($VER)"
+          NOTES="Auto-built arm64 .deb from PiliPlus main branch. Bundles Noto Sans CJK SC + Noto Color Emoji with fontconfig fallback rules. See README for install instructions."
           test -f "$DEB"
           if gh release view arm64-autobuild >/dev/null 2>&1; then
             OLD=$(gh release view arm64-autobuild --json assets -q '.assets[].name' | grep '_arm64\.deb$' | grep -v "^$DEB$" || true)
             for a in $OLD; do gh release delete-asset arm64-autobuild "$a" -y; done
             gh release upload arm64-autobuild "$DEB" --clobber
+            gh release edit arm64-autobuild --title "$TITLE" --notes "$NOTES"
           else
-            gh release create arm64-autobuild "$DEB" \
-              --title "PiliPlus Linux arm64 ($VER)" \
-              --notes "Auto-built arm64 .deb from PiliPlus main branch. Bundles Noto Sans CJK SC + Noto Color Emoji with fontconfig fallback rules."
+            gh release create arm64-autobuild "$DEB" --title "$TITLE" --notes "$NOTES"
           fi
           echo "Published: https://github.com/${{ github.repository }}/releases/download/arm64-autobuild/$DEB"
