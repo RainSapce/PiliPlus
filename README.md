@@ -217,6 +217,15 @@
 
 可以从 [Releases](https://github.com/RainSapce/PiliPlus/releases) 下载，或克隆仓库拉取代码后在本地编译。
 
+### Windows arm64
+
+arm64 便携版由 [win_arm64.yml](.github/workflows/win_arm64.yml) 在原生 ARM64 runner 上自动构建，构建后同步到 [win-arm64-autobuild](https://github.com/RainSapce/PiliPlus/releases/tag/win-arm64-autobuild)。包内媒体库（mpv/ANGLE）为 ARM64 版本，构建时校验所有 EXE/DLL 及 AOT 快照架构。
+
+```powershell
+# 下载 PiliPlus_windows_*_arm64_portable.zip 后解压
+.\piliplus.exe
+```
+
 ### Linux arm64
 
 arm64 (aarch64) 的 `.deb` 由 [linux_arm64.yml](.github/workflows/linux_arm64.yml) 自动构建，构建后同步到 [arm64-autobuild](https://github.com/RainSapce/PiliPlus/releases/tag/arm64-autobuild)。包内已内置 Noto Sans CJK SC + Noto Color Emoji 字体和 fontconfig fallback 规则，解决定制 Linux（如平板 Linux）上中文/emoji 显示为方块的问题。

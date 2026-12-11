@@ -30,6 +30,15 @@
 
 Download a build from [Releases](https://github.com/RainSapce/PiliPlus/releases), or clone the repository and build it locally.
 
+### Windows arm64
+
+The ARM64 portable build is produced by [win_arm64.yml](.github/workflows/win_arm64.yml) on a native ARM64 runner and published to [win-arm64-autobuild](https://github.com/RainSapce/PiliPlus/releases/tag/win-arm64-autobuild). Its media libraries (mpv/ANGLE) are ARM64 builds; all EXE/DLL files and the AOT snapshot are architecture-checked during packaging.
+
+```powershell
+# Download and extract PiliPlus_windows_*_arm64_portable.zip
+.\piliplus.exe
+```
+
 ### Linux arm64
 
 The arm64 (aarch64) `.deb` is built automatically by [linux_arm64.yml](.github/workflows/linux_arm64.yml) and published to [arm64-autobuild](https://github.com/RainSapce/PiliPlus/releases/tag/arm64-autobuild). It bundles Noto Sans CJK SC + Noto Color Emoji and fontconfig fallback rules so Chinese text and emoji render correctly on custom Linux distributions (e.g. tablet Linux).

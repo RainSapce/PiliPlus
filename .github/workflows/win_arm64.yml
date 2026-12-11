@@ -8,6 +8,11 @@ on:
         default: ""
         type: string
   workflow_dispatch:
+  push:
+    branches: [build-win-arm64]
+
+permissions:
+  contents: write
 
 jobs:
   build-windows-arm64:
@@ -73,12 +78,32 @@ jobs:
         shell: pwsh
         run: lib/scripts/build_windows_arm64.ps1 -NoPub -Arm64JavaHome $env:JAVA_HOME
 
-      - name: Release
-        if: ${{ inputs.tag != '' }}
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ inputs.tag }}
-          files: dist/PiliPlus_windows_*_arm64_portable.zip
+      - name: Publish ARM64 asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $ver = $env:version
+          $zip = "PiliPlus_windows_${ver}_arm64_portable.zip"
+          $path = "dist/$zip"
+          if (-not (Test-Path -LiteralPath $path)) {
+            throw "Missing build artifact: $path"
+          }
+          $tag = 'win-arm64-autobuild'
+          $title = "PiliPlus Windows arm64 ($ver)"
+          $notes = 'Auto-built native Windows ARM64 portable ZIP from PiliPlus main branch. Includes ARM64 mpv/ANGLE and PE/AOT architecture checks. See README for details.'
+          if (gh release view $tag 2>$null) {
+            $old = @(gh release view $tag --json assets -q '.assets[].name' |
+              Where-Object { $_ -like '*_arm64_portable.zip' -and $_ -ne $zip })
+            foreach ($asset in $old) {
+              gh release delete-asset $tag $asset -y
+            }
+            gh release upload $tag $path --clobber
+            gh release edit $tag --title $title --notes $notes
+          } else {
+            gh release create $tag $path --title $title --notes $notes
+          }
+          Write-Output "Published: https://github.com/${{ github.repository }}/releases/download/$tag/$zip"
 
       - uses: actions/upload-artifact@v7
         with:
